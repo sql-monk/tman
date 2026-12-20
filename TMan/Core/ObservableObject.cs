@@ -1,0 +1,41 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace TMan.Core;
+
+public abstract class ObservableObject : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    protected bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return false;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+        return true;
+    }
+
+    protected void Raise([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>Label + value pair used by the stats panels.</summary>
+public sealed class StatItem : ObservableObject
+{
+    private string _value = "—";
+
+    public StatItem(string label, bool big = false)
+    {
+        Label = label;
+        Big = big;
+    }
+
+    public string Label { get; }
+    public bool Big { get; }
+
+    public string Value
+    {
+        get => _value;
+        set => Set(ref _value, value);
+    }
+}

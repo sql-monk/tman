@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\tman.ico</ApplicationIcon>
+    <AssemblyName>TMan</AssemblyName>
+    <RootNamespace>TMan</RootNamespace>
+    <Version>0.1.0</Version>
+    <!-- WPF0001: Fluent ThemeMode is still marked experimental -->
+    <NoWarn>$(NoWarn);WPF0001;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="11.0.1" />
+    <Resource Include="Assets\tman.ico" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- ttop: htop/btop-style console process viewer. Shares TMan's data collectors (NT API + PDH). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>ttop</AssemblyName>
+    <RootNamespace>TTop</RootNamespace>
+    <ApplicationIcon>..\TMan\Assets\tman.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TieredPGO>true</TieredPGO>
+    <DefineConstants>$(DefineConstants);TMAN_CONSOLE</DefineConstants>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\TMan\Core\ProcessCollector.cs" Link="Shared\ProcessCollector.cs" />
+    <Compile Include="..\TMan\Core\SystemCollector.cs" Link="Shared\SystemCollector.cs" />
+    <Compile Include="..\TMan\Core\ProcessActions.cs" Link="Shared\ProcessActions.cs" />
+    <Compile Include="..\TMan\Core\RingBuffer.cs" Link="Shared\RingBuffer.cs" />
+    <Compile Include="..\TMan\Core\Thermal.cs" Link="Shared\Thermal.cs" />
+    <Compile Include="..\TMan\Native\NativeMethods.cs" Link="Shared\NativeMethods.cs" />
+    <Compile Include="..\TMan\Native\Pdh.cs" Link="Shared\Pdh.cs" />
+    <Compile Include="..\TMan\Native\Dxgi.cs" Link="Shared\Dxgi.cs" />
+  </ItemGroup>
+
+</Project>

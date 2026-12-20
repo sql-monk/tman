@@ -1,0 +1,70 @@
+<UserControl x:Class="TMan.Views.ServicesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="6" />
+            <RowDefinition Height="210" MinHeight="0" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,8,0,8">
+            <Grid Width="300" DockPanel.Dock="Left" Margin="0,0,10,0">
+                <TextBox x:Name="Search" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                <TextBlock Text="Пошук: ім'я, опис, група, шлях, PID…" IsHitTestVisible="False" Margin="12,0,0,0"
+                           VerticalAlignment="Center" Style="{StaticResource Muted}"
+                           Visibility="{Binding Text.IsEmpty, ElementName=Search, Converter={StaticResource BoolVis}}" />
+            </Grid>
+            <ComboBox SelectedIndex="{Binding StateFilter}" Width="130" Margin="0,0,10,0" VerticalAlignment="Center">
+                <ComboBoxItem Content="Усі" />
+                <ComboBoxItem Content="Працюють" />
+                <ComboBoxItem Content="Зупинені" />
+            </ComboBox>
+            <Button Content="▶ Запустити" Click="OnStart" Style="{StaticResource ToolButton}" />
+            <Button Content="■ Зупинити" Click="OnStop" Style="{StaticResource ToolButton}" />
+            <Button Content="⟳ Перезапустити" Click="OnRestart" Style="{StaticResource ToolButton}" />
+            <Button Content="services.msc" Click="OnOpenMsc" Style="{StaticResource ToolButton}" />
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" HorizontalAlignment="Right" Style="{StaticResource Muted}" />
+        </DockPanel>
+
+        <DataGrid x:Name="Grid" Grid.Row="1" Style="{StaticResource DataTable}" ItemsSource="{Binding View}" SelectedItem="{Binding Selected}">
+            <DataGrid.ContextMenu>
+                <ContextMenu Opened="OnMenuOpened">
+                    <MenuItem Header="Запустити" Click="OnStart" />
+                    <MenuItem Header="Зупинити" Click="OnStop" />
+                    <MenuItem Header="Перезапустити" Click="OnRestart" />
+                    <MenuItem Header="Призупинити" Click="OnPause" x:Name="MiPause" />
+                    <MenuItem Header="Продовжити" Click="OnContinue" x:Name="MiContinue" />
+                    <Separator />
+                    <MenuItem Header="Тип запуску">
+                        <MenuItem Header="Автоматично" Click="OnStartType" Tag="auto" />
+                        <MenuItem Header="Автоматично (відкладений запуск)" Click="OnStartType" Tag="delayed" />
+                        <MenuItem Header="Вручну" Click="OnStartType" Tag="manual" />
+                        <MenuItem Header="Вимкнено" Click="OnStartType" Tag="disabled" />
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="Перейти до процесу" Click="OnGoProcess" x:Name="MiGoProcess" />
+                    <MenuItem Header="Відкрити розташування файлу" Click="OnOpenLocation" />
+                    <MenuItem Header="Копіювати ім'я" Click="OnCopyName" />
+                    <MenuItem Header="Копіювати шлях" Click="OnCopyPath" />
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+        </DataGrid>
+
+        <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows" />
+        <Border Grid.Row="2" Height="1" VerticalAlignment="Center" Background="{DynamicResource ControlStrokeColorDefaultBrush}" IsHitTestVisible="False" />
+
+        <ScrollViewer Grid.Row="3" DataContext="{Binding Selected}" VerticalScrollBarVisibility="Auto" Margin="0,6,0,4">
+            <StackPanel>
+                <TextBlock Text="Виберіть службу" Style="{StaticResource Muted}" HorizontalAlignment="Center" Margin="0,40,0,0"
+                           Visibility="{Binding Converter={StaticResource NullVis}, ConverterParameter=inv, FallbackValue=Visible}" />
+                <StackPanel Visibility="{Binding Converter={StaticResource NullVis}, FallbackValue=Collapsed}">
+                    <TextBlock Text="{Binding DisplayName}" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,2,0,8" Style="{StaticResource Muted}" />
+                    <ItemsControl x:Name="InfoList" ItemTemplate="{StaticResource InfoRow}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

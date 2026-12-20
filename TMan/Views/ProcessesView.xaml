@@ -1,0 +1,131 @@
+<UserControl x:Class="TMan.Views.ProcessesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:TMan.Controls">
+    <UserControl.Resources>
+        <DataTemplate x:Key="NameCell">
+            <StackPanel Orientation="Horizontal" Margin="{Binding Depth, Converter={StaticResource Indent}}" VerticalAlignment="Center">
+                <Grid Width="16" Height="16" Margin="4,0,6,0">
+                    <Border CornerRadius="3" Opacity="0.35" Background="{DynamicResource TextFillColorSecondaryBrush}"
+                            Visibility="{Binding Icon, Converter={StaticResource NullVis}, ConverterParameter=inv}" />
+                    <Image Source="{Binding Icon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality" />
+                </Grid>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="120" />
+            <RowDefinition Height="6" />
+            <RowDefinition Height="260" MinHeight="0" />
+        </Grid.RowDefinitions>
+
+        <!-- Toolbar -->
+        <DockPanel Margin="0,8,0,8">
+            <Grid Width="300" DockPanel.Dock="Left" Margin="0,0,10,0">
+                <TextBox x:Name="Search" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                <TextBlock Text="Пошук: ім'я, PID, шлях, користувач, служба…" IsHitTestVisible="False" Margin="12,0,0,0"
+                           VerticalAlignment="Center" Style="{StaticResource Muted}"
+                           Visibility="{Binding Text.IsEmpty, ElementName=Search, Converter={StaticResource BoolVis}}" />
+            </Grid>
+            <ToggleButton Content="🌳 Дерево" IsChecked="{Binding TreeMode}" Style="{StaticResource ToolToggle}"
+                          ToolTip="Показати процеси деревом (батько → нащадки)" />
+            <Button Content="Завершити" Click="OnKill" Style="{StaticResource ToolButton}" ToolTip="Завершити процес (Delete)" />
+            <Button Content="Завершити дерево" Click="OnKillTree" Style="{StaticResource ToolButton}" />
+            <Button Content="Призупинити" Click="OnSuspend" Style="{StaticResource ToolButton}" />
+            <Button Content="Відновити" Click="OnResume" Style="{StaticResource ToolButton}" />
+            <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" HorizontalAlignment="Right" Style="{StaticResource Muted}" />
+        </DockPanel>
+
+        <DataGrid x:Name="Grid" Grid.Row="1" Style="{StaticResource DataTable}"
+                  ItemsSource="{Binding View}" SelectedItem="{Binding Selected}"
+                  Sorting="OnSorting" PreviewKeyDown="OnGridKey" MouseDoubleClick="OnDoubleClick">
+            <DataGrid.ContextMenu>
+                <ContextMenu Opened="OnMenuOpened">
+                    <MenuItem x:Name="MiSwitch" Header="Перейти до вікна" Click="OnSwitchTo" />
+                    <Separator />
+                    <MenuItem Header="Завершити процес" Click="OnKill" InputGestureText="Del" />
+                    <MenuItem Header="Завершити дерево процесів" Click="OnKillTree" />
+                    <MenuItem Header="Призупинити" Click="OnSuspend" />
+                    <MenuItem Header="Відновити" Click="OnResume" />
+                    <MenuItem x:Name="MiPriority" Header="Пріоритет" />
+                    <MenuItem Header="Спорідненість (ядра)…" Click="OnAffinity" />
+                    <Separator />
+                    <MenuItem Header="Відкрити розташування файлу" Click="OnOpenLocation" />
+                    <MenuItem Header="Властивості файлу" Click="OnProperties" />
+                    <MenuItem x:Name="MiServices" Header="Перейти до служб" Click="OnGoServices" />
+                    <Separator />
+                    <MenuItem Header="Копіювати">
+                        <MenuItem Header="Ім'я" Click="OnCopy" Tag="name" />
+                        <MenuItem Header="PID" Click="OnCopy" Tag="pid" />
+                        <MenuItem Header="Шлях" Click="OnCopy" Tag="path" />
+                        <MenuItem Header="Командний рядок" Click="OnCopy" Tag="cmd" />
+                        <MenuItem Header="Усі відомості" Click="OnCopy" Tag="all" />
+                    </MenuItem>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+        </DataGrid>
+
+        <GridSplitter Grid.Row="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent"
+                      ResizeDirection="Rows" ShowsPreview="False" />
+        <Border Grid.Row="2" Height="1" VerticalAlignment="Center" Background="{DynamicResource ControlStrokeColorDefaultBrush}" IsHitTestVisible="False" />
+
+        <!-- Details of the selected process -->
+        <Grid Grid.Row="3" DataContext="{Binding Selected}" Margin="0,6,0,4">
+            <TextBlock Text="Виберіть процес, щоб побачити подробиці" Style="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding Converter={StaticResource NullVis}, ConverterParameter=inv, FallbackValue=Visible}" x:Name="Placeholder" />
+            <Grid x:Name="DetailsRoot" Visibility="{Binding Converter={StaticResource NullVis}, FallbackValue=Collapsed}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="320" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="1.1*" />
+                </Grid.ColumnDefinitions>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Image Source="{Binding Icon}" Width="32" Height="32" Margin="0,0,10,0" />
+                            <StackPanel>
+                                <TextBlock Text="{Binding Description}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource Muted}">
+                                    <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="  ·  PID " /><Run Text="{Binding Pid, Mode=OneWay}" />
+                                    <Run Text="  ·  " /><Run Text="{Binding Kind, Mode=OneWay}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </StackPanel>
+                        <ItemsControl x:Name="InfoList" ItemTemplate="{StaticResource InfoRow}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <Grid Grid.Column="2">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <TextBlock Text="ЦП" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Cpu, Converter={StaticResource Percent}}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <c:LineChart Grid.Row="1" Series="{Binding CpuChart}" Maximum="NaN" MinAutoMaximum="1" Format="Percent" Accent="#3A96DD" Margin="0,2,0,6" />
+                    <DockPanel Grid.Row="2">
+                        <TextBlock Text="Пам'ять (приватний робочий набір)" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding PrivateWs, Converter={StaticResource Bytes}}" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <c:LineChart Grid.Row="3" Series="{Binding MemChart}" Maximum="NaN" MinAutoMaximum="1048576" Format="Bytes" Accent="#A86ADB" Margin="0,2,0,6" />
+                    <DockPanel Grid.Row="4">
+                        <TextBlock Text="Ввід/вивід (читання / запис)" FontWeight="SemiBold" />
+                        <TextBlock HorizontalAlignment="Right">
+                            <Run Text="{Binding IoReadPerSec, Converter={StaticResource Rate}, Mode=OneWay}" /><Run Text=" / " /><Run Text="{Binding IoWritePerSec, Converter={StaticResource Rate}, Mode=OneWay}" />
+                        </TextBlock>
+                    </DockPanel>
+                    <c:LineChart Grid.Row="5" Series="{Binding IoChart}" Maximum="NaN" MinAutoMaximum="1024" Format="BytesPerSec" Accent="#5DB84E" Margin="0,2,0,0" />
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>
