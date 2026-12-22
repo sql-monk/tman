@@ -143,6 +143,11 @@ public sealed class ProcessesViewModel : ObservableObject
         Summary = $"Процесів: {Items.Count}  ·  показано: {View.Count}";
     }
 
+    public void RefreshIcons()
+    {
+        foreach (var i in Items) i.RefreshIcon();
+    }
+
     private void ComputeTree()
     {
         var byPid = new Dictionary<int, ProcessItem>(Items.Count);

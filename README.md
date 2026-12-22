@@ -27,6 +27,14 @@ dotnet run -c Release --project TMan
 TMan\bin\Release\net11.0-windows\TMan.exe --snap C:\temp\tman-snap
 ```
 
+Замір запуску (вікно відкривається поза екраном, у файл дописується рядок «етап=мілісекунди від створення процесу»):
+
+```powershell
+TMan\bin\Release\net11.0-windows\TMan.exe --trace C:\temp\tman-start.txt
+```
+
+`dotnet publish` (його ж виконує `tools\install.ps1`) компілює код у ReadyToRun, тому така збірка стартує швидше за `dotnet run`.
+
 ## Встановлення та Ctrl+Shift+Esc
 
 ```powershell

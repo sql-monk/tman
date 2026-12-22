@@ -26,7 +26,7 @@ public sealed class ProcessStatic
     public bool? Elevated;
     public string Arch = "";
 #if !TMAN_CONSOLE
-    public ImageSource? Icon;
+    public volatile ImageSource? Icon; // set later by the icon worker, see ProcessCollector.IconsLoaded
 #endif
     public bool IsWindowsComponent;
     internal IntPtr Handle;
@@ -81,6 +81,11 @@ public sealed class ProcessCollector : IDisposable
     private readonly Dictionary<string, (string? desc, string? company, string? ver)> _versionCache = new(StringComparer.OrdinalIgnoreCase);
 #if !TMAN_CONSOLE
     private readonly Dictionary<string, ImageSource?> _iconCache = new(StringComparer.OrdinalIgnoreCase);
+    private List<ProcessStatic> _iconQueue = [];
+    private Task _iconWorker = Task.CompletedTask;
+
+    /// <summary>More <see cref="ProcessStatic.Icon"/> values are available. Raised on a worker thread.</summary>
+    public event Action? IconsLoaded;
 #endif
     private readonly int _cpuCount = Environment.ProcessorCount;
     private readonly string _windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\";
@@ -214,6 +219,9 @@ public sealed class ProcessCollector : IDisposable
             _static.Remove(key);
         }
         _prev = next;
+#if !TMAN_CONSOLE
+        LoadPendingIcons();
+#endif
         return snap;
     }
 
@@ -234,6 +242,44 @@ public sealed class ProcessCollector : IDisposable
             return false;
         }
         return false;
+    }
+
+#if !TMAN_CONSOLE
+    /// <summary>
+    /// Icons come from the shell, which takes several ms per file and serializes parallel calls: hundreds of files
+    /// would hold the first list back for about a second. So they load on a worker after the list is out.
+    /// </summary>
+    private void LoadPendingIcons()
+    {
+        if (_iconQueue.Count == 0) return;
+        var batch = _iconQueue;
+        _iconQueue = [];
+        _iconWorker = _iconWorker.ContinueWith(_ => // one batch at a time: only the worker touches _iconCache
+        {
+            int loaded = 0;
+            foreach (var st in batch)
+            {
+                if (!_iconCache.TryGetValue(st.Path!, out var icon))
+                {
+                    icon = LoadIcon(st.Path!);
+                    _iconCache[st.Path!] = icon;
+                    if (++loaded % 30 == 0) IconsLoaded?.Invoke();
+                }
+                st.Icon = icon;
+            }
+            IconsLoaded?.Invoke();
+        }, TaskScheduler.Default);
+    }
+#endif
+
+    private static (string? desc, string? company, string? ver) LoadVersion(string path)
+    {
+        try
+        {
+            var fvi = FileVersionInfo.GetVersionInfo(path);
+            return (Clean(fvi.FileDescription), Clean(fvi.CompanyName), Clean(fvi.FileVersion));
+        }
+        catch { return (null, null, null); }
     }
 
     private ProcessStatic LoadStatic(int pid, string name, int session)
@@ -269,22 +315,12 @@ public sealed class ProcessCollector : IDisposable
             if (st.Path.StartsWith(_windir, StringComparison.OrdinalIgnoreCase)) st.IsWindowsComponent = true;
             if (!_versionCache.TryGetValue(st.Path, out var vi))
             {
-                try
-                {
-                    var fvi = FileVersionInfo.GetVersionInfo(st.Path);
-                    vi = (Clean(fvi.FileDescription), Clean(fvi.CompanyName), Clean(fvi.FileVersion));
-                }
-                catch { vi = (null, null, null); }
+                vi = LoadVersion(st.Path);
                 _versionCache[st.Path] = vi;
             }
             (st.Description, st.Company, st.Version) = vi;
 #if !TMAN_CONSOLE
-            if (!_iconCache.TryGetValue(st.Path, out var icon))
-            {
-                icon = LoadIcon(st.Path);
-                _iconCache[st.Path] = icon;
-            }
-            st.Icon = icon;
+            _iconQueue.Add(st);
 #endif
         }
         else if (session == 0 && pid <= 1000 && st.User is null or "NT AUTHORITY\\SYSTEM")

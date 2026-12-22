@@ -1,4 +1,5 @@
 # Generates TMan\Assets\tman.ico (multi-size, PNG-compressed entries) and a preview strip.
+# Colours follow the classic Windows Task Manager: black screen, dark green grid, bright green graph.
 # Usage: pwsh tools\make-icon.ps1 [-Preview <png>]
 param([string]$Preview)
 
@@ -27,30 +28,31 @@ function New-RoundedRect([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) 
 
 function Render([int]$s) {
     $k = $s / 256.0
+    $small = $s -le 48   # taskbar, title bar, lists: bolder and brighter, no grid, so it is easy to spot
     $bmp = New-Object System.Drawing.Bitmap($s, $s, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'
     $g.PixelOffsetMode = 'HighQuality'
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    $m = if ($s -le 24) { 0.5 } else { 12 * $k }
+    $m = if ($small) { [Math]::Max(0.5, 5 * $k) } else { 12 * $k }
     $r = [Math]::Max(3.0, 54 * $k)
     $rect = New-RoundedRect $m $m ($s - 2 * $m) ($s - 2 * $m) $r
 
-    $c1 = [System.Drawing.Color]::FromArgb(255, 0x2F, 0x7C, 0xE8)
-    $c2 = [System.Drawing.Color]::FromArgb(255, 0x12, 0xB5, 0x9C)
+    $c1 = [System.Drawing.Color]::FromArgb(255, 0x14, 0x1C, 0x16)
+    $c2 = [System.Drawing.Color]::FromArgb(255, 0x00, 0x00, 0x00)
     $grad = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.PointF(0, 0)), (New-Object System.Drawing.PointF($s, $s)), $c1, $c2)
     $g.FillPath($grad, $rect)
     $g.SetClip($rect)
 
-    # faint grid
-    if ($s -ge 48) {
-        $gridPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(40, 255, 255, 255), [Math]::Max(1.0, 3 * $k))
-        foreach ($y in 70, 110, 190) { $g.DrawLine($gridPen, 0, $y * $k, $s, $y * $k) }
-        foreach ($x in 86, 170) { $g.DrawLine($gridPen, $x * $k, 0, $x * $k, $s) }
+    # grid
+    if (-not $small) {
+        $gridPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 0x00, 0x5A, 0x1E), [Math]::Max(1.0, 4 * $k))
+        foreach ($y in 64, 107, 150, 193) { $g.DrawLine($gridPen, 0, $y * $k, $s, $y * $k) }
+        foreach ($x in 64, 107, 150, 193) { $g.DrawLine($gridPen, $x * $k, 0, $x * $k, $s) }
     }
 
-    $src = if ($s -le 24) { $pulseSmall } else { $pulse }
+    $src = if ($small) { $pulseSmall } else { $pulse }
     $pts = [System.Drawing.PointF[]]($src | ForEach-Object { New-Object System.Drawing.PointF(($_[0] * $k), ($_[1] * $k)) })
 
     # area under the line
@@ -61,18 +63,18 @@ function Render([int]$s) {
         (New-Object System.Drawing.PointF(0, $s)))
     $area.AddLines([System.Drawing.PointF[]]$edgePts)
     $area.CloseFigure()
-    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(60, 255, 255, 255))), $area)
+    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb($(if ($small) { 130 } else { 70 }), 0x00, 0xE0, 0x40))), $area)
 
-    $w = if ($s -le 16) { 1.7 } elseif ($s -le 24) { 2.2 } else { [Math]::Max(2.4, 17 * $k) }
-    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, $w)
+    $w = if ($small) { [Math]::Max(2.0, 27 * $k) } else { 17 * $k }
+    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 0x2B, 0xFF, 0x4F), $w)
     $pen.LineJoin = 'Round'; $pen.StartCap = 'Round'; $pen.EndCap = 'Round'
     $g.DrawLines($pen, $pts)
 
     $g.ResetClip()
-    if ($s -ge 32) {
-        $edge = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(70, 0, 0, 0), [Math]::Max(1.0, 2 * $k))
-        $g.DrawPath($edge, $rect)
-    }
+    # Green frame: keeps the black tile visible on a dark taskbar
+    $edgeColor = if ($small) { [System.Drawing.Color]::FromArgb(255, 0x22, 0xD8, 0x48) } else { [System.Drawing.Color]::FromArgb(255, 0x1E, 0x8C, 0x3A) }
+    $edge = New-Object System.Drawing.Pen($edgeColor, [Math]::Max(1.0, $(if ($small) { 13 } else { 7 }) * $k))
+    $g.DrawPath($edge, $rect)
     $g.Dispose()
     return $bmp
 }

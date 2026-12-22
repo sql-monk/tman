@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Security.Principal;
 using System.Windows.Threading;
 using TMan.Controls;
 using TMan.Core;
@@ -26,7 +25,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public MainViewModel()
     {
-        IsAdmin = new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _timer.Tick += async (_, _) => await TickAsync();
         Startup.RunningPathsProvider = () => Processes.RunningPaths;
@@ -38,7 +36,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public StartupViewModel Startup { get; } = new();
     public ServicesViewModel Services { get; } = new();
 
-    public bool IsAdmin { get; }
+    public bool IsAdmin => Privileges.IsAdmin;
     public string AdminText => IsAdmin ? "Адміністратор" : "Звичайні права";
     public IEnumerable<string> IntervalNames => Intervals.Select(i => i.Name);
     public IEnumerable<string> HistoryNames => HistoryRanges.Select(i => i.Name);
@@ -105,11 +103,20 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         ChartSettings.RaiseTick();
     }
 
-    public async Task StartAsync()
+    public async Task StartAsync(WarmStart warm)
     {
-        (_proc, _sys) = await Task.Run(() => (new ProcessCollector(), new SystemCollector()));
+        // The process list first; rates, services and the other pages follow with the first full tick.
+        await Dispatcher.Yield(DispatcherPriority.Background); // let the window paint before filling the grid
+        (_proc, var first) = await warm.Processes;
+        var ui = Dispatcher.CurrentDispatcher;
+        _proc.IconsLoaded += () => ui.BeginInvoke(Processes.RefreshIcons, DispatcherPriority.Background);
+        Processes.Apply(first, Services.ByPid);
+        Processes.RefreshIcons(); // batches finished before the subscription
+        StartupTrace.Mark("list");
+        _sys = await warm.System;
+        var (status, configs) = await warm.Services;
         _ = Task.Run(HardwareInfo.Load).ContinueWith(_ => Performance.ApplyStatic(), TaskScheduler.FromCurrentSynchronizationContext());
-        await Services.RefreshAsync();
+        await Services.RefreshAsync(false, status, configs);
         await TickAsync();
         if (Intervals[_intervalIndex].Seconds > 0) _timer.Start();
     }

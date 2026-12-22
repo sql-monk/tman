@@ -14,6 +14,8 @@ public sealed class ProcessItem : ObservableObject
     private uint _gdi, _userObj;
     private string _status = "", _windowTitle = "", _services = "", _parentName = "";
     private string _kind = "";
+    private readonly ProcessStatic _static;
+    private ImageSource? _icon;
 
     public ProcessItem(ProcSample s)
     {
@@ -33,6 +35,7 @@ public sealed class ProcessItem : ObservableObject
         Arch = st.Arch;
         Integrity = st.Integrity;
         Elevated = st.Elevated switch { true => "Так", false => "Ні", _ => "—" };
+        _static = st;
         Icon = st.Icon;
         IsWindowsComponent = st.IsWindowsComponent;
         SearchText = string.Join('\n', Name, Pid.ToString(), Path, CommandLine, User, Description, Company).ToLowerInvariant();
@@ -61,7 +64,9 @@ public sealed class ProcessItem : ObservableObject
     public string Arch { get; }
     public string? Integrity { get; }
     public string Elevated { get; }
-    public ImageSource? Icon { get; }
+    public ImageSource? Icon { get => _icon; private set => Set(ref _icon, value); }
+    /// <summary>Picks up the icon once the collector has loaded it.</summary>
+    internal void RefreshIcon() => Icon = _static.Icon;
     public bool IsWindowsComponent { get; }
     internal string SearchText { get; }
     public IntPtr MainWindow { get; private set; }

@@ -13,6 +13,13 @@
     <AssemblyName>TMan</AssemblyName>
     <RootNamespace>TMan</RootNamespace>
     <Version>0.1.0</Version>
+    <StartupObject>TMan.Program</StartupObject>
+    <!-- Startup time: "publish" precompiles to native code (ReadyToRun); needs a fixed RID. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <SelfContained>false</SelfContained>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>false</TieredPGO>
     <!-- WPF0001: Fluent ThemeMode is still marked experimental -->
     <NoWarn>$(NoWarn);WPF0001;CA1416</NoWarn>
   </PropertyGroup>

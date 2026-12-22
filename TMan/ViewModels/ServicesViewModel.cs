@@ -130,14 +130,18 @@ public sealed class ServicesViewModel : ObservableObject
         return s.SearchText.Contains(_filterLower);
     }
 
-    /// <summary>Refreshes status (cheap). Loads configuration for new services.</summary>
-    public async Task RefreshAsync(bool reloadConfig = false)
+    /// <summary>
+    /// Refreshes status (cheap). Loads configuration for new services. The first call at startup passes in what
+    /// <see cref="WarmStart"/> has already read.
+    /// </summary>
+    public async Task RefreshAsync(bool reloadConfig = false, List<ServiceStatusRaw>? status = null,
+        Dictionary<string, ServiceConfigRaw>? configs = null)
     {
         if (_refreshing) return;
         _refreshing = true;
         try
         {
-            var raw = await Task.Run(ServiceManager.EnumStatus);
+            var raw = status ?? await Task.Run(ServiceManager.EnumStatus);
             var newNames = new List<string>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in raw)
@@ -167,7 +171,7 @@ public sealed class ServicesViewModel : ObservableObject
             var toLoad = reloadConfig ? Items.Select(i => i.Name).ToList() : newNames;
             if (toLoad.Count > 0)
             {
-                var cfgs = await Task.Run(() => ServiceManager.QueryConfigs(toLoad));
+                var cfgs = configs ?? await Task.Run(() => ServiceManager.QueryConfigs(toLoad));
                 foreach (var (name, cfg) in cfgs)
                     if (_map.TryGetValue(name, out var item)) ApplyConfig(item, cfg);
                 ComputeDependents();

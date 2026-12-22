@@ -32,15 +32,10 @@
                 <TabItem Header="Процеси">
                     <v:ProcessesView x:Name="ProcessesView" DataContext="{Binding Processes}" />
                 </TabItem>
-                <TabItem Header="Продуктивність">
-                    <v:PerformanceView DataContext="{Binding Performance}" />
-                </TabItem>
-                <TabItem Header="Автозапуск">
-                    <v:StartupView x:Name="StartupView" DataContext="{Binding Startup}" />
-                </TabItem>
-                <TabItem Header="Служби">
-                    <v:ServicesView x:Name="ServicesView" DataContext="{Binding Services}" />
-                </TabItem>
+                <!-- Content is created by EnsureTab() when a tab is first opened -->
+                <TabItem Header="Продуктивність" />
+                <TabItem Header="Автозапуск" />
+                <TabItem Header="Служби" />
             </TabControl>
 
             <!-- Global settings, aligned with the tab headers -->

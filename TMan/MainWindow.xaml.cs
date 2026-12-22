@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -13,11 +14,14 @@ namespace TMan;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _vm = new();
+    private ServicesView? _servicesView;
+    private StartupView? _startupView;
     private readonly string? _snapDir;
 
-    public MainWindow(string[] args)
+    public MainWindow(string[] args, Core.WarmStart warm)
     {
         InitializeComponent();
+        Tabs.SelectionChanged += (_, e) => { if (e.OriginalSource == Tabs) EnsureTab(Tabs.SelectedIndex); };
         DataContext = _vm;
         int i = Array.IndexOf(args, "--snap");
         if (i >= 0 && i + 1 < args.Length) _snapDir = args[i + 1];
@@ -31,20 +35,47 @@ public partial class MainWindow : Window
         ProcessesView.GoToServicesRequested += pid =>
         {
             _vm.SelectedTab = 3;
-            ServicesView.ShowPid(pid);
-        };
-        ServicesView.GoToProcessRequested += pid =>
-        {
-            _vm.SelectedTab = 0;
-            Dispatcher.BeginInvoke(() => ProcessesView.SelectPid(pid), DispatcherPriority.Background);
+            EnsureTab(3);
+            _servicesView!.ShowPid(pid);
         };
 
         Loaded += async (_, _) =>
         {
-            await _vm.StartAsync();
+            await _vm.StartAsync(warm);
+            if (Core.StartupTrace.Enabled)
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+                Core.StartupTrace.Mark("data");
+                Core.StartupTrace.Finish();
+                Close();
+                return;
+            }
             if (_snapDir != null) await SnapshotAllAsync(_snapDir);
         };
         Closing += (_, _) => _vm.Dispose();
+    }
+
+    /// <summary>Pages other than the process list are built on first use: they would only slow the start down.</summary>
+    private void EnsureTab(int index)
+    {
+        if (index is < 1 or > 3 || Tabs.Items[index] is not TabItem { Content: null } tab) return;
+        switch (index)
+        {
+            case 1:
+                tab.Content = new PerformanceView { DataContext = _vm.Performance };
+                break;
+            case 2:
+                tab.Content = _startupView = new StartupView { DataContext = _vm.Startup };
+                break;
+            case 3:
+                tab.Content = _servicesView = new ServicesView { DataContext = _vm.Services };
+                _servicesView.GoToProcessRequested += pid =>
+                {
+                    _vm.SelectedTab = 0;
+                    Dispatcher.BeginInvoke(() => ProcessesView.SelectPid(pid), DispatcherPriority.Background);
+                };
+                break;
+        }
     }
 
     private void OnFind(object sender, ExecutedRoutedEventArgs e)
@@ -52,8 +83,8 @@ public partial class MainWindow : Window
         switch (_vm.SelectedTab)
         {
             case 0: ProcessesView.FocusSearch(); break;
-            case 2: StartupView.FocusSearch(); break;
-            case 3: ServicesView.FocusSearch(); break;
+            case 2: _startupView?.FocusSearch(); break;
+            case 3: _servicesView?.FocusSearch(); break;
         }
     }
 
