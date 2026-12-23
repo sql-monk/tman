@@ -34,6 +34,8 @@ public sealed class GpuSample
     public Dictionary<string, double> Engines = new();
     public double DedicatedUsed, SharedUsed;
     public ulong DedicatedTotal, SharedTotal;
+    /// <summary>°C from the display driver; NaN when it reports none (typical for integrated GPUs).</summary>
+    public double Temp = double.NaN;
     public DxgiAdapter? Adapter;
 }
 
@@ -69,6 +71,7 @@ public sealed partial class SystemCollector : IDisposable
     private readonly PdhCounter? _diskIdle, _diskRead, _diskWrite, _diskReadOps, _diskWriteOps, _diskResp, _diskQueue;
     private readonly PdhCounter? _gpuEngine, _gpuDedicated, _gpuShared, _gpuProcDedicated;
     private readonly List<DxgiAdapter> _adapters;
+    private readonly GpuThermal _gpuThermal = new();
 
     private List<NetworkInterface> _nics = [];
     private DateTime _nicsRefreshed = DateTime.MinValue;
@@ -379,11 +382,14 @@ public sealed partial class SystemCollector : IDisposable
                 s.GpuByPid[pid] = (cur.util, cur.dedicated + (long)kv.Value);
             }
         s.Gpus = gpus.Values.Where(g => g.Adapter != null || g.Util > 0 || g.DedicatedUsed > 0).ToList();
+        foreach (var g in s.Gpus)
+            if (g.Adapter != null) g.Temp = _gpuThermal.Read(g.Adapter);
     }
 
     public void Dispose()
     {
         _pdh.Dispose();
+        _gpuThermal.Dispose();
         if (_cpuBuf != IntPtr.Zero) { Marshal.FreeHGlobal(_cpuBuf); _cpuBuf = IntPtr.Zero; }
     }
 }

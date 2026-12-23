@@ -241,23 +241,30 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <!-- Third column: temperature, when the driver reports one -->
                 <Grid Grid.Row="2" Margin="0,4,0,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
                         <ColumnDefinition Width="16" />
                         <ColumnDefinition />
+                        <ColumnDefinition Width="{Binding TempLen}" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Виділена пам'ять GPU" Style="{StaticResource Muted}" />
                     <TextBlock Grid.Column="2" Text="Спільна пам'ять GPU" Style="{StaticResource Muted}" />
+                    <TextBlock Grid.Column="3" Text="Температура GPU" Margin="16,0,0,0" Style="{StaticResource Muted}"
+                               Visibility="{Binding HasTemp, Converter={StaticResource BoolVis}}" />
                 </Grid>
                 <Grid Grid.Row="3">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
                         <ColumnDefinition Width="16" />
                         <ColumnDefinition />
+                        <ColumnDefinition Width="{Binding TempLen}" />
                     </Grid.ColumnDefinitions>
                     <c:LineChart Series="{Binding DedicatedChart}" Maximum="{Binding DedicatedTotal}" MinAutoMaximum="1048576" Accent="{Binding Accent}" Format="Bytes" />
                     <c:LineChart Grid.Column="2" Series="{Binding SharedChart}" Maximum="{Binding SharedTotal}" MinAutoMaximum="1048576" Accent="{Binding Accent}" Format="Bytes" />
+                    <c:LineChart Grid.Column="3" Margin="16,0,0,0" Series="{Binding TempChart}" Maximum="100" Accent="#E86A3A" Format="Celsius"
+                                 Visibility="{Binding HasTemp, Converter={StaticResource BoolVis}}" />
                 </Grid>
                 <ContentPresenter Grid.Row="4" Content="{Binding}" ContentTemplate="{StaticResource StatsArea}" />
             </Grid>

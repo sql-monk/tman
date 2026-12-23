@@ -5,7 +5,7 @@ using TMan.Core;
 
 namespace TMan.Controls;
 
-public enum ChartFormat { None, Percent, Bytes, BytesPerSec, BitsPerSec, Mhz, Ms, Number }
+public enum ChartFormat { None, Percent, Bytes, BytesPerSec, BitsPerSec, Mhz, Ms, Number, Celsius }
 
 /// <summary>Global chart settings and the redraw "clock".</summary>
 public static class ChartSettings
@@ -250,6 +250,7 @@ public sealed class LineChart : FrameworkElement
         ChartFormat.Mhz => Fmt.Mhz(v),
         ChartFormat.Ms => Fmt.Ms(v),
         ChartFormat.Number => Fmt.Compact(v),
+        ChartFormat.Celsius => Fmt.Celsius(v),
         _ => ""
     };
 }

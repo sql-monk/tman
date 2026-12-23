@@ -482,14 +482,18 @@ public sealed class EngineVM : ObservableObject
 public sealed class GpuSection : PerfSection
 {
     private readonly StatItem _util, _ded, _shared;
+    // Shown once the driver has reported a temperature (discrete GPUs; integrated ones usually report none).
+    private readonly StatItem _temp = new("Температура", true);
     private readonly GpuSample _first;
-    private double _dedTotal = 1, _sharedTotal = 1;
+    private double _dedTotal = 1, _sharedTotal = 1, _lastTemp;
+    private bool _hasTemp;
 
     public GpuSection(int index, GpuSample g) : base("gpu:" + g.Key, $"GPU {index}", Palette.Gpu)
     {
         _first = g;
         DedicatedChart = [Dedicated];
         SharedChart = [Shared];
+        TempChart = [Temp];
         _util = L("Завантаження", true);
         _ded = L("Виділена пам'ять GPU", true);
         _shared = L("Спільна пам'ять GPU", true);
@@ -502,6 +506,17 @@ public sealed class GpuSection : PerfSection
     public ChartSeries Shared { get; } = new(Palette.Gpu);
     public ChartSeries[] DedicatedChart { get; }
     public ChartSeries[] SharedChart { get; }
+    public ChartSeries Temp { get; } = new(Palette.Temp);
+    public ChartSeries[] TempChart { get; }
+
+    public bool HasTemp
+    {
+        get => _hasTemp;
+        private set { if (Set(ref _hasTemp, value)) Raise(nameof(TempLen)); }
+    }
+
+    /// <summary>Width of the temperature chart beside the memory charts (0 when the driver reports none).</summary>
+    public GridLength TempLen => _hasTemp ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
     public ObservableCollection<EngineVM> Engines { get; } = [];
     public override ChartSeries[] Mini => [Util];
     public double DedicatedTotal { get => _dedTotal; private set => Set(ref _dedTotal, value); }
@@ -530,9 +545,21 @@ public sealed class GpuSection : PerfSection
             e.Series.Add(v);
             e.Value = Fmt.Percent(v);
         }
+        double t = g.Temp;
+        if (!double.IsNaN(t))
+        {
+            _lastTemp = t;
+            if (!HasTemp)
+            {
+                HasTemp = true;
+                Live.Insert(Live.IndexOf(_util) + 1, _temp);
+            }
+        }
+        if (HasTemp) Temp.Add(_lastTemp);
+        _temp.Value = Fmt.Celsius(t);
 
         Subtitle = HeaderRight.Length > 26 ? HeaderRight[..26] + "…" : HeaderRight;
-        Subtitle2 = Fmt.Percent(g.Util);
+        Subtitle2 = Fmt.Percent(g.Util) + (double.IsNaN(t) ? "" : $" ({Fmt.Celsius(t)})"); // like Task Manager: 3% (48 °C)
         _util.Value = Fmt.Percent(g.Util);
         _ded.Value = g.DedicatedTotal > 0 ? $"{Fmt.Bytes(g.DedicatedUsed)} / {Fmt.Bytes(g.DedicatedTotal)}" : Fmt.Bytes(g.DedicatedUsed);
         _shared.Value = g.SharedTotal > 0 ? $"{Fmt.Bytes(g.SharedUsed)} / {Fmt.Bytes(g.SharedTotal)}" : Fmt.Bytes(g.SharedUsed);

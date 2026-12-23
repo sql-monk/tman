@@ -98,12 +98,16 @@ public sealed partial class App
     /// Solid bar: <c>label ██████████▍     text</c>. Segments are fractions of the bar with their colour. Partial-block
     /// glyphs give 1/8-cell precision; a cell shared by two segments shows the first as glyph and the next as background.
     /// </summary>
-    private void DrawMeter(int x, int y, int w, string label, (double Frac, int Color)[] segs, string text, int textW)
+    private void DrawMeter(int x, int y, int w, string label, (double Frac, int Color)[] segs, string text, int textW,
+        (string Text, int Color, int Width) tail = default)
     {
         int lw = Screen.TextWidth(label);
         textW = Math.Max(textW, Screen.TextWidth(text));
-        int inner = w - lw - 2 - textW;
+        int tailW = tail.Width > 0 ? Math.Max(tail.Width, Screen.TextWidth(tail.Text)) + 1 : 0;
+        int inner = w - lw - 2 - textW - tailW;
+        if (inner < 4 && tailW > 0) { inner += tailW; tailW = 0; } // too narrow: drop the extra column first
         if (inner < 4) return;
+        if (tailW > 0) _scr.PutPadded(x + w - tailW + 1, y, tail.Text, new Style(tail.Color), tailW - 1, right: true);
         _scr.Put(x, y, label, Lbl);
         int bx = x + lw + 1;
         int units = inner * 8;
@@ -129,6 +133,11 @@ public sealed partial class App
         _scr.PutPadded(bx + inner + 1, y, text, new Style(Gray), textW, right: true);
     }
 
+    /// <summary>Temperature colour: green up to ~45 °C, yellow around 65 °C, red from ~95 °C.</summary>
+    private static int TempColor(double c) => double.IsNaN(c) ? Dim : Grad((c - 30) / 70 * 100);
+
+    private static string Celsius(double c) => double.IsNaN(c) ? "—" : c.ToString("0", Inv) + "°C";
+
     /// <summary>Wide: meters left, 5 info lines right. Narrow: meters (one GPU at most), then one info line.</summary>
     private static int GpuMeters(Frame f, int W) => Math.Min(W >= 90 ? 2 : 1, f.Sys.Gpus.Count);
 
@@ -146,31 +155,34 @@ public sealed partial class App
         int lw = two ? W / 2 - 1 : W;
 
         // left: CPU average, memory, commit, GPUs; one text width so all bars end in one column
-        var meters = new List<(string Label, (double, int)[] Segs, string Text)>
+        var meters = new List<(string Label, (double, int)[] Segs, string Text, double Temp)>
         {
-            (" ЦП", [(s.CpuUser / 100, Green), (s.CpuKernel / 100, Red)], Pct(s.CpuTotal) + "%"),
+            (" ЦП", [(s.CpuUser / 100, Green), (s.CpuKernel / 100, Red)], Pct(s.CpuTotal) + "%", double.NaN),
         };
         double total = s.MemTotal, avail = s.MemAvail, inUse = Math.Max(0, total - avail);
         double modified = double.IsNaN(s.Modified) ? 0 : Math.Min(s.Modified, inUse);
         double standby = double.IsNaN(s.Standby) ? 0 : Math.Min(s.Standby, avail);
         if (total > 0)
             meters.Add(("Пам", [((inUse - modified) / total, Green), (modified / total, Orange), (standby / total, Blue)],
-                $"{Size(inUse)}/{Size(total)}"));
+                $"{Size(inUse)}/{Size(total)}", double.NaN));
         if (s.CommitLimit > 0)
-            meters.Add(("Вид", [((double)s.CommitTotal / s.CommitLimit, Magenta)], $"{Size(s.CommitTotal)}/{Size(s.CommitLimit)}"));
+            meters.Add(("Вид", [((double)s.CommitTotal / s.CommitLimit, Magenta)], $"{Size(s.CommitTotal)}/{Size(s.CommitLimit)}", double.NaN));
         int gi = 0;
         foreach (var g in s.Gpus.OrderByDescending(g => g.DedicatedTotal).Take(GpuMeters(f, W)))
         {
             string mem = g.DedicatedTotal > 0 ? $" {Size(g.DedicatedUsed)}/{Size(g.DedicatedTotal)}" : "";
-            meters.Add((gi == 0 ? "GPU" : "GP" + gi, [(g.Util / 100, Purple)], $"{g.Util:0}%{mem}"));
+            meters.Add((gi == 0 ? "GPU" : "GP" + gi, [(g.Util / 100, Purple)], $"{g.Util:0}%{mem}", g.Temp));
             gi++;
         }
         int textW = meters.Max(m => Screen.TextWidth(m.Text));
+        // GPU temperature column; every row keeps its width so all bars still end in one column
+        bool gpuTemps = meters.Any(m => !double.IsNaN(m.Temp));
         int ly = y, lyEnd = y + rows - (two ? 0 : 1);
-        foreach (var (label, segs, text) in meters)
+        foreach (var (label, segs, text, temp) in meters)
         {
             if (ly >= lyEnd) break;
-            DrawMeter(0, ly++, lw, label, segs, text, textW);
+            var tail = gpuTemps ? (double.IsNaN(temp) ? "" : Celsius(temp), TempColor(temp), 5) : ("", -1, 0);
+            DrawMeter(0, ly++, lw, label, segs, text, textW, tail);
         }
 
         // right: tasks, handles, uptime, disk & network, host
