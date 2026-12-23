@@ -17,6 +17,9 @@ public partial class MainWindow : Window
     private ServicesView? _servicesView;
     private StartupView? _startupView;
     private readonly string? _snapDir;
+    private Core.Resident? _signal;
+    private bool _resident, _exiting;
+    private bool _warmingUp; // started hidden: laid out off-screen, then hidden
 
     public MainWindow(string[] args, Core.WarmStart warm)
     {
@@ -26,7 +29,7 @@ public partial class MainWindow : Window
         int i = Array.IndexOf(args, "--snap");
         if (i >= 0 && i + 1 < args.Length) _snapDir = args[i + 1];
         // Windows opens Task Manager with "/startup" from Settings/msconfig; via the IFEO hook that lands here.
-        if (args.Any(a => a.Equals("/startup", StringComparison.OrdinalIgnoreCase) || a == Core.ElevatedLauncher.StartupArg))
+        if (Core.ElevatedLauncher.WantsStartupTab(args))
             _vm.SelectedTab = 2;
         // Started by the scheduler service, which has no foreground rights: take the front ourselves.
         if (Core.ElevatedLauncher.IsHandOff(args))
@@ -51,9 +54,71 @@ public partial class MainWindow : Window
                 return;
             }
             if (_snapDir != null) await SnapshotAllAsync(_snapDir);
+            if (_warmingUp)
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+                if (!_warmingUp) return; // asked to show meanwhile
+                LeaveWarmUp();
+                Hide();
+            }
         };
-        Closing += (_, _) => _vm.Dispose();
+        Closing += (_, e) =>
+        {
+            if (_resident && !_exiting)
+            {
+                e.Cancel = true;
+                Hide();
+                _vm.Suspend();
+                return;
+            }
+            _signal?.Dispose();
+            _vm.Dispose();
+        };
     }
+
+    // ───────── background mode ─────────
+
+    /// <summary>Lets later launches activate this window; with background mode on, also keeps it alive when closed.</summary>
+    internal void EnableResident(string[] args)
+    {
+        _resident = Core.Resident.IsEnabled(args);
+        CreateSignal();
+        if (!Core.Resident.IsBackgroundStart(args)) return;
+        // Show once where nobody sees it: the first show builds the visual tree, which is the slow part.
+        _warmingUp = true;
+        _vm.Suspend();
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = -20000;
+        ShowActivated = ShowInTaskbar = false;
+    }
+
+    private void CreateSignal()
+    {
+        _signal = new Core.Resident(_resident);
+        _signal.ShowRequested += BringUp;
+        _signal.ExitRequested += () => { AllowClose(); Close(); };
+    }
+
+    private void LeaveWarmUp()
+    {
+        _warmingUp = false;
+        var area = SystemParameters.WorkArea;
+        Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
+        Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        ShowActivated = ShowInTaskbar = true;
+    }
+
+    private void BringUp(bool startupTab)
+    {
+        if (_warmingUp) LeaveWarmUp();
+        if (startupTab) _vm.SelectedTab = 2;
+        Show();
+        Core.ProcessActions.SwitchTo(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        _ = _vm.ResumeAsync();
+    }
+
+    /// <summary>The next Close() really closes (exit command, sign-out).</summary>
+    internal void AllowClose() => _exiting = true;
 
     /// <summary>Pages other than the process list are built on first use: they would only slow the start down.</summary>
     private void EnsureTab(int index)
@@ -101,18 +166,25 @@ public partial class MainWindow : Window
     private void OnRestartAdmin(object sender, RoutedEventArgs e)
     {
         // Hand the single-instance lock to the elevated copy; take it back if UAC is cancelled.
+        _signal?.Dispose(); // or the new process would just activate this window
         Core.SingleInstance.Release();
         if (Core.ElevatedLauncher.TryHandOff([]))
         {
+            AllowClose();
             Application.Current.Shutdown();
             return;
         }
         try
         {
             Process.Start(new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = true, Verb = "runas" });
+            AllowClose();
             Application.Current.Shutdown();
         }
-        catch (Win32Exception) { Core.SingleInstance.TryAcquire(); /* UAC prompt cancelled */ }
+        catch (Win32Exception) // UAC prompt cancelled
+        {
+            Core.SingleInstance.TryAcquire();
+            CreateSignal();
+        }
     }
 
     // ───────── self-test: render every page to PNG and exit (TMan.exe --snap <dir>) ─────────
@@ -125,6 +197,10 @@ public partial class MainWindow : Window
         _vm.Processes.Selected = _vm.Processes.Items.OrderByDescending(p => p.WorkingSet).FirstOrDefault();
         await WaitTicks(2);
         Save(Path.Combine(dir, "1-processes.png"));
+        _vm.NavCollapsed = true;
+        await WaitTicks(1);
+        Save(Path.Combine(dir, "1-processes-nav-collapsed.png"));
+        _vm.NavCollapsed = false;
 
         // Tree view
         _vm.Processes.TreeMode = true;

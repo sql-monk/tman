@@ -22,6 +22,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private int _tick;
     private string _statusCpu = "", _statusMem = "", _statusCounts = "", _statusUptime = "";
     private bool _topmost;
+    private bool _navCollapsed = Settings.Get(nameof(NavCollapsed));
+    private bool _suspended, _started;
+    private long _suspendedAt;
 
     public MainViewModel()
     {
@@ -48,12 +51,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             if (!Set(ref _intervalIndex, value)) return;
             double sec = Intervals[value].Seconds;
-            if (sec <= 0) _timer.Stop();
-            else
-            {
-                _timer.Interval = TimeSpan.FromSeconds(sec);
-                if (_proc != null) _timer.Start();
-            }
+            if (sec > 0) _timer.Interval = TimeSpan.FromSeconds(sec);
+            UpdateTimer();
             UpdateVisiblePoints();
         }
     }
@@ -75,6 +74,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public bool Topmost { get => _topmost; set => Set(ref _topmost, value); }
+    /// <summary>The navigation pane shows only icons; remembered between launches.</summary>
+    public bool NavCollapsed
+    {
+        get => _navCollapsed;
+        set { if (Set(ref _navCollapsed, value)) Settings.Set(nameof(NavCollapsed), value); }
+    }
+
     public string StatusCpu { get => _statusCpu; private set => Set(ref _statusCpu, value); }
     public string StatusMem { get => _statusMem; private set => Set(ref _statusMem, value); }
     public string StatusCounts { get => _statusCounts; private set => Set(ref _statusCounts, value); }
@@ -118,7 +124,46 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _ = Task.Run(HardwareInfo.Load).ContinueWith(_ => Performance.ApplyStatic(), TaskScheduler.FromCurrentSynchronizationContext());
         await Services.RefreshAsync(false, status, configs);
         await TickAsync();
-        if (Intervals[_intervalIndex].Seconds > 0) _timer.Start();
+        _started = true;
+        UpdateTimer();
+    }
+
+    private void UpdateTimer()
+    {
+        if (_started && !_suspended && Intervals[_intervalIndex].Seconds > 0) _timer.Start();
+        else _timer.Stop();
+    }
+
+    /// <summary>The window is hidden: stop sampling, so that background mode costs no CPU.</summary>
+    public void Suspend()
+    {
+        if (_suspended) return;
+        _suspended = true;
+        _suspendedAt = Environment.TickCount64;
+        UpdateTimer();
+    }
+
+    /// <summary>The window is shown again: refresh at once, without averaging rates over the hidden time.</summary>
+    public async Task ResumeAsync()
+    {
+        if (!_suspended) return;
+        _suspended = false;
+        if (!_started) return; // StartAsync goes on by itself
+        if (Intervals[_intervalIndex].Seconds <= 0) return; // paused by the user
+        if (Environment.TickCount64 - _suspendedAt > 3000 && !_busy && _proc is { } proc && _sys is { } sys)
+        {
+            _busy = true;
+            try
+            {
+                await Task.Run(() => { sys.Collect(); proc.Collect(null); }); // new baseline for the counters
+                await Task.Delay(250);
+            }
+            finally { _busy = false; }
+            ChartSettings.StartNewHistory();
+        }
+        await TickAsync();
+        UpdateTimer();
+        _ = Services.RefreshAsync();
     }
 
     public async Task TickAsync()

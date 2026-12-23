@@ -6,11 +6,22 @@
 
 ## Завантаження
 
-Готові збірки лежать у [Releases](https://github.com/sql-monk/tman/releases): `TMan-…-win-x64.zip` (розпакувати й
-запустити `TMan.exe`) і `ttop.exe` (один файл, кладеться будь-куди в PATH). Обидві програми — Windows 10/11 x64.
-TMan потребує [.NET Desktop Runtime 11](https://dotnet.microsoft.com/download/dotnet/11.0), ttop — .NET Runtime 11.
-Щоб Ctrl+Shift+Esc відкривав TMan, встанови його скриптом `tools\install.ps1` (див. нижче). Скрипт збирає програму
-з вихідного коду, тож для нього потрібен .NET SDK 11.
+Готові збірки лежать у [Releases](https://github.com/sql-monk/tman/releases). Усі файли — для Windows 10/11 x64.
+
+| Файл | Що це | Що потрібно |
+|---|---|---|
+| `TMan-…-setup.exe` | Інсталятор: Ctrl+Shift+Esc, ярлик, права адміністратора без UAC, фоновий режим | Нічого |
+| `TMan-…-win-x64.zip` | TMan без встановлення: розпакувати й запустити `TMan.exe` | [.NET Desktop Runtime 11](https://dotnet.microsoft.com/download/dotnet/11.0) |
+| `ttop.exe` | Консольний переглядач, кладеться будь-куди в PATH | .NET Runtime 11 |
+
+Повторний запуск інсталятора оновлює TMan. Видалити: «Параметри → Програми → TMan» або кнопка «Видалити» в інсталяторі.
+Інсталятор не має цифрового підпису, тому SmartScreen може попередити про невідомого видавця: «Докладніше → Виконати в будь-якому разі».
+
+Зібрати ці файли в теку `dist` (версія береться з `TMan.csproj`):
+
+```powershell
+pwsh tools\release.ps1
+```
 
 ## Запуск
 
@@ -35,7 +46,9 @@ TMan\bin\Release\net11.0-windows\TMan.exe --trace C:\temp\tman-start.txt
 
 `dotnet publish` (його ж виконує `tools\install.ps1`) компілює код у ReadyToRun, тому така збірка стартує швидше за `dotnet run`.
 
-## Встановлення та Ctrl+Shift+Esc
+## Встановлення з вихідного коду та Ctrl+Shift+Esc
+
+Потрібні .NET SDK 11 і PowerShell 7. Без них встановлюй TMan через `TMan-…-setup.exe`: він виконує той самий скрипт.
 
 ```powershell
 pwsh tools\install.ps1
@@ -55,6 +68,14 @@ pwsh tools\install.ps1
 pwsh tools\install.ps1 -NoElevatedTask
 ```
 
+**Фоновий режим.** Інсталятор створює також завдання `\TMan background`: воно запускає TMan прихованим під час входу в систему,
+тому Ctrl+Shift+Esc лише показує готове вікно. Хрестик ховає вікно, а не закриває програму. Поки вікно приховане, дані не
+збираються. Вийти повністю: правий клік по іконці біля годинника → «Вийти». Встановити без фонового режиму:
+
+```powershell
+pwsh tools\install.ps1 -NoBackground
+```
+
 ```powershell
 pwsh tools\install.ps1 -Uninstall
 ```
@@ -66,6 +87,9 @@ TMan працює в одному екземплярі: повторне Ctrl+Sh
 `tools\make-icon.ps1`.
 
 ## Вкладки
+
+Вкладки перемикає панель зліва. Кнопка ☰ згортає її до іконок. TMan запам'ятовує стан панелі та вибір
+графіків ЦП (загальний чи по логічних процесорах) у `HKCU\Software\TMan`.
 
 **Процеси.** Понад 40 колонок (вмикаються правим кліком по заголовку колонки): ЦП, час ЦП, приватний і повний робочий набір, commit,
 піки, віртуальна пам'ять, пули, помилки сторінок (зокрема жорсткі), I/O-швидкості та обсяги, GPU і пам'ять GPU, потоки, дескриптори,

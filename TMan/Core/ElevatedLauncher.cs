@@ -16,6 +16,10 @@ internal static class ElevatedLauncher
     public const string Arg = "--task", StartupArg = "--task-startup";
 
     public static bool IsHandOff(string[] args) => args.Any(a => a is Arg or StartupArg);
+    /// <summary>"/startup" is what Windows itself passes to Task Manager for its Startup page.</summary>
+    public static bool WantsStartupTab(IEnumerable<string> args) =>
+        args.Any(a => a == StartupArg || a.Equals("/startup", StringComparison.OrdinalIgnoreCase));
+
     private const int ASFW_ANY = -1;
 
     [DllImport("user32.dll")]
@@ -48,7 +52,7 @@ internal static class ElevatedLauncher
 
             // We were started by the user's keypress and own the foreground; let the elevated window take it.
             AllowSetForegroundWindow(ASFW_ANY);
-            string arg = args.Any(a => a.Equals("/startup", StringComparison.OrdinalIgnoreCase)) ? StartupArg : Arg;
+            string arg = WantsStartupTab(args) ? StartupArg : Arg;
             Call(task, "Run", arg);
             return true;
         }

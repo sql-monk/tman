@@ -74,7 +74,7 @@ public sealed class CpuSection : PerfSection
     // Shown only once the sensor has given a value: most desktops have none reachable without a driver.
     private readonly StatItem _temp = new("Температура", true);
     private double _lastTemp;
-    private bool _showCores, _hasTemp;
+    private bool _showCores = Settings.Get(nameof(ShowCores)), _hasTemp;
     private int _coreColumns = 4;
 
     public CpuSection() : base("cpu", "ЦП", Palette.Cpu)
@@ -118,7 +118,12 @@ public sealed class CpuSection : PerfSection
     public GridLength TempLen => _hasTemp ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
     public ObservableCollection<CoreVM> Cores { get; } = [];
 
-    public bool ShowCores { get => _showCores; set => Set(ref _showCores, value); }
+    /// <summary>Per-core charts instead of the overall one; remembered between launches.</summary>
+    public bool ShowCores
+    {
+        get => _showCores;
+        set { if (Set(ref _showCores, value)) Settings.Set(nameof(ShowCores), value); }
+    }
     public int CoreColumns { get => _coreColumns; private set => Set(ref _coreColumns, value); }
 
     public void Apply(SystemSample s, ProcessSnapshot p)

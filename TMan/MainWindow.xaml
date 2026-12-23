@@ -13,6 +13,99 @@
         <CommandBinding Command="{x:Static v:AppCommands.Refresh}" Executed="OnRefresh" />
     </Window.CommandBindings>
 
+    <Window.Resources>
+        <!-- Icon cell of the navigation pane; as wide as an item of the collapsed pane, so that collapsing clips only the label -->
+        <Style x:Key="NavGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Width" Value="40" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="NavToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Width="40" Height="36">
+                            <TextBlock Text="&#xE700;" Style="{StaticResource NavGlyph}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Tag holds the icon glyph -->
+        <Style x:Key="NavItem" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="ToolTip" Value="{Binding Header, RelativeSource={RelativeSource Self}}" />
+            <Setter Property="ToolTipService.IsEnabled" Value="{Binding NavCollapsed}" />
+            <Setter Property="ToolTipService.Placement" Value="Right" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Height="36" Margin="0,2">
+                            <Grid ClipToBounds="True">
+                                <Border x:Name="Mark" Width="3" Height="16" CornerRadius="1.5" HorizontalAlignment="Left" Visibility="Hidden"
+                                        Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{TemplateBinding Tag}" Style="{StaticResource NavGlyph}" />
+                                    <ContentPresenter ContentSource="Header" VerticalAlignment="Center" Margin="4,0,12,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Tabs as a navigation pane on the left; page title above the content -->
+        <Style x:Key="NavTabs" TargetType="TabControl">
+            <Setter Property="TabStripPlacement" Value="Left" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource NavItem}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <!-- The top margin leaves room for the ☰ button -->
+                            <StackPanel x:Name="Pane" Width="176" Margin="0,40,8,0" IsItemsHost="True" KeyboardNavigation.TabIndex="1"
+                                        KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Cycle" />
+                            <DockPanel Grid.Column="1" KeyboardNavigation.TabIndex="2" KeyboardNavigation.TabNavigation="Local">
+                                <TextBlock DockPanel.Dock="Top" Height="36" Padding="0,6,0,0" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                           Text="{Binding SelectedItem.Header, RelativeSource={RelativeSource TemplatedParent}}" />
+                                <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" />
+                            </DockPanel>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding NavCollapsed}" Value="True">
+                                <Setter TargetName="Pane" Property="Width" Value="40" />
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <DockPanel x:Name="Root">
         <!-- Status bar -->
         <Border DockPanel.Dock="Bottom" Padding="14,5" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}">
@@ -27,18 +120,22 @@
             </DockPanel>
         </Border>
 
-        <Grid Margin="10,6,10,0">
-            <TabControl x:Name="Tabs" SelectedIndex="{Binding SelectedTab}">
-                <TabItem Header="Процеси">
+        <Grid Margin="6,6,10,0">
+            <!-- Not in the TabControl template: screen readers see only the tabs there -->
+            <ToggleButton Style="{StaticResource NavToggle}" HorizontalAlignment="Left" VerticalAlignment="Top"
+                          IsChecked="{Binding NavCollapsed}" ToolTip="Згорнути або розгорнути панель"
+                          AutomationProperties.Name="Згорнути або розгорнути панель" />
+            <TabControl x:Name="Tabs" Style="{StaticResource NavTabs}" SelectedIndex="{Binding SelectedTab}">
+                <TabItem Header="Процеси" Tag="&#xECAA;">
                     <v:ProcessesView x:Name="ProcessesView" DataContext="{Binding Processes}" />
                 </TabItem>
                 <!-- Content is created by EnsureTab() when a tab is first opened -->
-                <TabItem Header="Продуктивність" />
-                <TabItem Header="Автозапуск" />
-                <TabItem Header="Служби" />
+                <TabItem Header="Продуктивність" Tag="&#xE9D9;" />
+                <TabItem Header="Автозапуск" Tag="&#xEC4A;" />
+                <TabItem Header="Служби" Tag="&#xEA86;" />
             </TabControl>
 
-            <!-- Global settings, aligned with the tab headers -->
+            <!-- Global settings, aligned with the page title -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,2,0,0">
                 <TextBlock Text="Оновлення" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Muted}" />
                 <ComboBox ItemsSource="{Binding IntervalNames}" SelectedIndex="{Binding IntervalIndex}" Width="96" Margin="0,0,14,0" />

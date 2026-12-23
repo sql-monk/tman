@@ -11,8 +11,10 @@ namespace TMan.Core;
 internal static class SingleInstance
 {
     private static readonly string ExePath = Environment.ProcessPath ?? "TMan";
-    private static readonly string Name = @"Local\TMan." + Convert.ToHexString(
+    /// <summary>Identifies this executable copy.</summary>
+    public static readonly string Id = Convert.ToHexString(
         SHA256.HashData(Encoding.UTF8.GetBytes(ExePath.ToUpperInvariant())), 0, 8);
+    private static readonly string Name = @"Local\TMan." + Id;
     private static Mutex? _mutex;
 
     public static bool TryAcquire()

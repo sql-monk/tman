@@ -25,6 +25,10 @@ internal static class Program
     /// <summary>False when another process (the elevated copy or the running instance) takes over.</summary>
     private static bool ClaimInstance(string[] args)
     {
+        // Started hidden at logon: never hands off (its own task sets the rights) and never shows a running window.
+        if (Resident.IsBackgroundStart(args)) return SingleInstance.TryAcquire();
+        if (Resident.SignalExisting(args)) return false;
+
         // Installed copy: re-launch elevated through the scheduler task (no UAC prompt). "--no-elevate" opts out.
         // Never hand off twice: for a standard user the task itself runs non-elevated.
         bool mayHandOff = !args.Contains("--no-elevate") && !ElevatedLauncher.IsHandOff(args) && !Privileges.IsAdmin;
@@ -32,7 +36,14 @@ internal static class Program
         {
             // A non-elevated process may not restore an elevated window (UIPI blocks ShowWindow):
             // let an elevated helper from the task do it; it lands in this same branch and activates.
-            if (!mayHandOff || !ElevatedLauncher.TryHandOff(args)) SingleInstance.ActivateExisting();
+            if (mayHandOff && ElevatedLauncher.TryHandOff(args)) return false;
+            // Somebody holds the lock but has no signal window yet: it is still starting (e.g. right after logon).
+            for (int i = 0; i < 100; i++)
+            {
+                if (Resident.SignalExisting(args)) return false;
+                Thread.Sleep(50);
+            }
+            SingleInstance.ActivateExisting();
             return false;
         }
         if (mayHandOff)

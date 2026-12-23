@@ -11,15 +11,19 @@ public partial class App : Application
     internal void Start(string[] args, Core.WarmStart warm)
     {
         DispatcherUnhandledException += OnUnhandled;
+        SessionEnding += (_, _) => (MainWindow as MainWindow)?.AllowClose();
+        bool selfTest = Core.StartupTrace.Enabled || args.Contains("--snap");
+        Core.Settings.Enabled = !selfTest;
         var window = new MainWindow(args, warm);
         Core.StartupTrace.Mark("ctor");
-        if (Core.StartupTrace.Enabled || args.Contains("--snap")) // self-tests stay out of the user's way
+        if (selfTest) // self-tests stay out of the user's way
         {
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Left = -20000;
             window.ShowActivated = window.ShowInTaskbar = false;
             window.ContentRendered += (_, _) => Core.StartupTrace.Mark("rendered");
         }
+        else window.EnableResident(args);
         window.Show();
     }
 

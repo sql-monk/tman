@@ -15,6 +15,11 @@ public static class ChartSettings
     /// <summary>How many most recent samples a chart shows.</summary>
     public static int VisiblePoints { get; set; } = 60;
 
+    /// <summary>Changes when sampling resumes after a break: older history no longer adjoins the new samples.</summary>
+    public static int Generation { get; private set; }
+
+    public static void StartNewHistory() => Generation++;
+
     /// <summary>Raised after every sample so visible charts redraw.</summary>
     public static event Action? Tick;
 
@@ -42,7 +47,17 @@ public sealed class ChartSeries
     public Pen Pen { get; }
     public Brush FillBrush { get; }
 
-    public void Add(double v) => Data.Add(v);
+    private int _generation = ChartSettings.Generation;
+
+    public void Add(double v)
+    {
+        if (_generation != ChartSettings.Generation)
+        {
+            _generation = ChartSettings.Generation;
+            Data.Clear();
+        }
+        Data.Add(v);
+    }
 }
 
 /// <summary>Lightweight real-time line/area chart rendered with StreamGeometry.</summary>
