@@ -87,23 +87,10 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <ContentPresenter Grid.Row="3" Content="{Binding}" ContentTemplate="{StaticResource ChartCaption}" />
-                <!-- Frequency, and the temperature beside it when the machine has a readable sensor -->
-                <Grid Grid.Row="4">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="{Binding TempLen}" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="70" />
-                    </Grid.RowDefinitions>
+                <StackPanel Grid.Row="4">
                     <TextBlock Text="Частота процесора" Margin="0,8,0,2" Style="{StaticResource Muted}" />
-                    <c:LineChart Grid.Row="1" Series="{Binding FreqChart}" Maximum="NaN" MinAutoMaximum="1000" Accent="#E8B93A" Format="Mhz" />
-                    <TextBlock Grid.Column="1" Text="Температура процесора" Margin="12,8,0,2" Style="{StaticResource Muted}"
-                               Visibility="{Binding HasTemp, Converter={StaticResource BoolVis}}" />
-                    <c:LineChart Grid.Column="1" Grid.Row="1" Margin="12,0,0,0" Series="{Binding TempChart}" Maximum="100" Accent="#E86A3A" Format="Celsius"
-                                 Visibility="{Binding HasTemp, Converter={StaticResource BoolVis}}" />
-                </Grid>
+                    <c:LineChart Height="70" Series="{Binding FreqChart}" Maximum="NaN" MinAutoMaximum="1000" Accent="#E8B93A" Format="Mhz" />
+                </StackPanel>
                 <ContentPresenter Grid.Row="5" Content="{Binding}" ContentTemplate="{StaticResource StatsArea}" />
             </Grid>
         </DataTemplate>
@@ -254,30 +241,23 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <!-- Third column: temperature, when the driver reports one -->
                 <Grid Grid.Row="2" Margin="0,4,0,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
                         <ColumnDefinition Width="16" />
                         <ColumnDefinition />
-                        <ColumnDefinition Width="{Binding TempLen}" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="Виділена пам'ять GPU" Style="{StaticResource Muted}" />
                     <TextBlock Grid.Column="2" Text="Спільна пам'ять GPU" Style="{StaticResource Muted}" />
-                    <TextBlock Grid.Column="3" Text="Температура GPU" Margin="16,0,0,0" Style="{StaticResource Muted}"
-                               Visibility="{Binding HasTemp, Converter={StaticResource BoolVis}}" />
                 </Grid>
                 <Grid Grid.Row="3">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
                         <ColumnDefinition Width="16" />
                         <ColumnDefinition />
-                        <ColumnDefinition Width="{Binding TempLen}" />
                     </Grid.ColumnDefinitions>
                     <c:LineChart Series="{Binding DedicatedChart}" Maximum="{Binding DedicatedTotal}" MinAutoMaximum="1048576" Accent="{Binding Accent}" Format="Bytes" />
                     <c:LineChart Grid.Column="2" Series="{Binding SharedChart}" Maximum="{Binding SharedTotal}" MinAutoMaximum="1048576" Accent="{Binding Accent}" Format="Bytes" />
-                    <c:LineChart Grid.Column="3" Margin="16,0,0,0" Series="{Binding TempChart}" Maximum="100" Accent="#E86A3A" Format="Celsius"
-                                 Visibility="{Binding HasTemp, Converter={StaticResource BoolVis}}" />
                 </Grid>
                 <ContentPresenter Grid.Row="4" Content="{Binding}" ContentTemplate="{StaticResource StatsArea}" />
             </Grid>

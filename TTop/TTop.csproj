@@ -23,7 +23,6 @@
     <Compile Include="..\TMan\Core\SystemCollector.cs" Link="Shared\SystemCollector.cs" />
     <Compile Include="..\TMan\Core\ProcessActions.cs" Link="Shared\ProcessActions.cs" />
     <Compile Include="..\TMan\Core\RingBuffer.cs" Link="Shared\RingBuffer.cs" />
-    <Compile Include="..\TMan\Core\Thermal.cs" Link="Shared\Thermal.cs" />
     <Compile Include="..\TMan\Native\NativeMethods.cs" Link="Shared\NativeMethods.cs" />
     <Compile Include="..\TMan\Native\Pdh.cs" Link="Shared\Pdh.cs" />
     <Compile Include="..\TMan\Native\Dxgi.cs" Link="Shared\Dxgi.cs" />

@@ -62,7 +62,6 @@ public static class Fmt
         return mhz >= 1000 ? (mhz / 1000).ToString("0.00", Culture) + " ГГц" : mhz.ToString("0", Culture) + " МГц";
     }
 
-    public static string Celsius(double c) => double.IsNaN(c) ? "—" : c.ToString("0", Culture) + " °C";
 
     public static string Ms(double ms)
     {

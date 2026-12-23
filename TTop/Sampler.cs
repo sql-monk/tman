@@ -10,7 +10,6 @@ public sealed class Frame
     public required double[] CpuHistory;   // total CPU %, oldest first
     public required double[] MemHistory;   // memory in use %, oldest first
     public required double[] NetRxHistory, NetTxHistory, DiskHistory; // bytes/s
-    public required double[] TempHistory;  // CPU °C, 0 where the sensor gave nothing
     public required DateTime Time;
     public required long Seq;
 }
@@ -26,7 +25,7 @@ public sealed class Sampler : IDisposable
     private SystemCollector? _sys;
     private ProcessCollector? _procs;
     private readonly RingBuffer _cpu = new(HistoryLength), _mem = new(HistoryLength),
-        _rx = new(HistoryLength), _tx = new(HistoryLength), _disk = new(HistoryLength), _temp = new(HistoryLength);
+        _rx = new(HistoryLength), _tx = new(HistoryLength), _disk = new(HistoryLength);
     private readonly AutoResetEvent _wake = new(false);
     private readonly Thread _thread;
     private volatile bool _stop;
@@ -103,13 +102,12 @@ public sealed class Sampler : IDisposable
         _rx.Add(s.Nets.Sum(n => n.RecvBps));
         _tx.Add(s.Nets.Sum(n => n.SendBps));
         _disk.Add(s.Disks.Sum(d => d.ReadBps + d.WriteBps));
-        _temp.Add(s.CpuTemp);
 
         return new Frame
         {
             Sys = s, Procs = p, Time = DateTime.Now, Seq = Interlocked.Increment(ref _seq),
             CpuHistory = ToArray(_cpu), MemHistory = ToArray(_mem),
-            NetRxHistory = ToArray(_rx), NetTxHistory = ToArray(_tx), DiskHistory = ToArray(_disk), TempHistory = ToArray(_temp),
+            NetRxHistory = ToArray(_rx), NetTxHistory = ToArray(_tx), DiskHistory = ToArray(_disk),
         };
     }
 

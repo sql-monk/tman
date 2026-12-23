@@ -177,5 +177,4 @@ public static class Palette
     public static readonly Color NetSend = Color.FromRgb(0xC2, 0x4E, 0x3A);
     public static readonly Color Gpu = Color.FromRgb(0x2F, 0xB5, 0xA5);
     public static readonly Color Freq = Color.FromRgb(0xE8, 0xB9, 0x3A);
-    public static readonly Color Temp = Color.FromRgb(0xE8, 0x6A, 0x3A);
 }

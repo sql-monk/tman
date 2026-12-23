@@ -41,7 +41,7 @@ public sealed partial class App
         int cores = f.Sys.CoreUtil.Length;
         if (_showCores && cores > 0) (coreCols, coreRows) = CoreLayout(cores, W, H);
         int meterRows = MeterRows(f, W);
-        int graphRows = !_showGraphs ? 0 : Math.Min(3 + (HasTemp ? 1 : 0), H >= 52 ? 4 : H >= 44 ? 3 : H >= 34 ? 2 : H >= 26 ? 1 : 0);
+        int graphRows = !_showGraphs ? 0 : H >= 44 ? 3 : H >= 34 ? 2 : H >= 26 ? 1 : 0;
         int budget = Math.Max(0, H - 7); // keep ≥ 5 table rows
         if (coreRows + meterRows + graphRows > budget) graphRows = Math.Max(0, budget - coreRows - meterRows);
         if (coreRows + meterRows + graphRows > budget) coreRows = 0;
@@ -79,8 +79,6 @@ public sealed partial class App
         var cu = f.Sys.CoreUtil;
         var ck = f.Sys.CoreKernel;
         int n = cu.Length, W = _scr.W, colW = W / cols;
-        var temps = f.Sys.CoreTemp;
-        bool hasTemps = temps.Length == n;
         int lw = Math.Max(3, (n - 1).ToString().Length + 1);
         for (int i = 0; i < n; i++)
         {
@@ -89,9 +87,7 @@ public sealed partial class App
             int x = c * colW;
             int w = c == cols - 1 ? W - x : colW - 1;
             double kern = ck.Length > i ? ck[i] : 0, user = Math.Max(0, cu[i] - kern);
-            // the temperature column: the core's own temperature (both threads of a P-core show the same value)
-            var tail = hasTemps ? (double.IsNaN(temps[i]) ? "—" : temps[i].ToString("0", Inv) + "°", TempColor(temps[i]), 4) : ("", -1, 0);
-            DrawMeter(x, y + r, w, i.ToString().PadLeft(lw), [(user / 100, Green), (kern / 100, Red)], Pct(cu[i]) + "%", 5, tail);
+            DrawMeter(x, y + r, w, i.ToString().PadLeft(lw), [(user / 100, Green), (kern / 100, Red)], Pct(cu[i]) + "%", 5);
         }
     }
 
@@ -102,16 +98,12 @@ public sealed partial class App
     /// Solid bar: <c>label ██████████▍     text</c>. Segments are fractions of the bar with their colour. Partial-block
     /// glyphs give 1/8-cell precision; a cell shared by two segments shows the first as glyph and the next as background.
     /// </summary>
-    private void DrawMeter(int x, int y, int w, string label, (double Frac, int Color)[] segs, string text, int textW,
-        (string Text, int Color, int Width) tail = default)
+    private void DrawMeter(int x, int y, int w, string label, (double Frac, int Color)[] segs, string text, int textW)
     {
         int lw = Screen.TextWidth(label);
         textW = Math.Max(textW, Screen.TextWidth(text));
-        int tailW = tail.Width > 0 ? Math.Max(tail.Width, Screen.TextWidth(tail.Text)) + 1 : 0;
-        int inner = w - lw - 2 - textW - tailW;
-        if (inner < 4 && tailW > 0) { inner += tailW; tailW = 0; } // too narrow: drop the extra column first
+        int inner = w - lw - 2 - textW;
         if (inner < 4) return;
-        if (tailW > 0) _scr.PutPadded(x + w - tailW + 1, y, tail.Text, new Style(tail.Color), tailW - 1, right: true);
         _scr.Put(x, y, label, Lbl);
         int bx = x + lw + 1;
         int units = inner * 8;
@@ -137,20 +129,12 @@ public sealed partial class App
         _scr.PutPadded(bx + inner + 1, y, text, new Style(Gray), textW, right: true);
     }
 
-    /// <summary>Temperature colour: green up to ~45 °C, yellow around 65 °C, red from ~95 °C.</summary>
-    private static int TempColor(double c) => double.IsNaN(c) ? Dim : Grad((c - 30) / 70 * 100);
-
-    private static string Celsius(double c) => double.IsNaN(c) ? "—" : c.ToString("0", Inv) + "°C";
-
-    /// <summary>The machine has a CPU temperature sensor that user mode can read (see TMan.Core.CpuThermal).</summary>
-    private static bool HasTemp => SystemCollector.TempSource.Length > 0;
-
     /// <summary>Wide: meters left, 5 info lines right. Narrow: meters (one GPU at most), then one info line.</summary>
     private static int GpuMeters(Frame f, int W) => Math.Min(W >= 90 ? 2 : 1, f.Sys.Gpus.Count);
 
     private static int MeterRows(Frame f, int W)
     {
-        int left = 3 + (HasTemp ? 1 : 0) + GpuMeters(f, W);
+        int left = 3 + GpuMeters(f, W);
         return W >= 90 ? Math.Max(5, left) : left + 1;
     }
 
@@ -161,37 +145,32 @@ public sealed partial class App
         bool two = W >= 90;
         int lw = two ? W / 2 - 1 : W;
 
-        // left: CPU average, temperature, memory, commit, GPUs; one text width so all bars end in one column
-        var meters = new List<(string Label, (double, int)[] Segs, string Text, double Temp)>
+        // left: CPU average, memory, commit, GPUs; one text width so all bars end in one column
+        var meters = new List<(string Label, (double, int)[] Segs, string Text)>
         {
-            (" ЦП", [(s.CpuUser / 100, Green), (s.CpuKernel / 100, Red)], Pct(s.CpuTotal) + "%", double.NaN),
+            (" ЦП", [(s.CpuUser / 100, Green), (s.CpuKernel / 100, Red)], Pct(s.CpuTotal) + "%"),
         };
-        if (HasTemp)
-            meters.Add(("Тем", [(s.CpuTemp / 100, TempColor(s.CpuTemp))], Celsius(s.CpuTemp), double.NaN));
         double total = s.MemTotal, avail = s.MemAvail, inUse = Math.Max(0, total - avail);
         double modified = double.IsNaN(s.Modified) ? 0 : Math.Min(s.Modified, inUse);
         double standby = double.IsNaN(s.Standby) ? 0 : Math.Min(s.Standby, avail);
         if (total > 0)
             meters.Add(("Пам", [((inUse - modified) / total, Green), (modified / total, Orange), (standby / total, Blue)],
-                $"{Size(inUse)}/{Size(total)}", double.NaN));
+                $"{Size(inUse)}/{Size(total)}"));
         if (s.CommitLimit > 0)
-            meters.Add(("Вид", [((double)s.CommitTotal / s.CommitLimit, Magenta)], $"{Size(s.CommitTotal)}/{Size(s.CommitLimit)}", double.NaN));
+            meters.Add(("Вид", [((double)s.CommitTotal / s.CommitLimit, Magenta)], $"{Size(s.CommitTotal)}/{Size(s.CommitLimit)}"));
         int gi = 0;
         foreach (var g in s.Gpus.OrderByDescending(g => g.DedicatedTotal).Take(GpuMeters(f, W)))
         {
             string mem = g.DedicatedTotal > 0 ? $" {Size(g.DedicatedUsed)}/{Size(g.DedicatedTotal)}" : "";
-            meters.Add((gi == 0 ? "GPU" : "GP" + gi, [(g.Util / 100, Purple)], $"{g.Util:0}%{mem}", g.Temp));
+            meters.Add((gi == 0 ? "GPU" : "GP" + gi, [(g.Util / 100, Purple)], $"{g.Util:0}%{mem}"));
             gi++;
         }
         int textW = meters.Max(m => Screen.TextWidth(m.Text));
-        // GPU temperature column; every row keeps its width so all bars still end in one column
-        bool gpuTemps = meters.Any(m => !double.IsNaN(m.Temp));
         int ly = y, lyEnd = y + rows - (two ? 0 : 1);
-        foreach (var (label, segs, text, temp) in meters)
+        foreach (var (label, segs, text) in meters)
         {
             if (ly >= lyEnd) break;
-            var tail = gpuTemps ? (double.IsNaN(temp) ? "" : Celsius(temp), TempColor(temp), 5) : ("", -1, 0);
-            DrawMeter(0, ly++, lw, label, segs, text, textW, tail);
+            DrawMeter(0, ly++, lw, label, segs, text, textW);
         }
 
         // right: tasks, handles, uptime, disk & network, host
@@ -253,10 +232,10 @@ public sealed partial class App
         const int labelW = 8, legendW = 18;
         int gw = W - labelW - legendW - 1;
         if (gw < 10) return;
-        var series = GraphSeries(f, gw);
+        var series = GraphSeries(f);
         for (int r = 0; r < rows && r < series.Count; r++)
         {
-            var (label, data, min, scale, color, legend) = series[r];
+            var (label, data, scale, color, legend) = series[r];
             int yy = y + r;
             _scr.PutPadded(0, yy, " " + label, Lbl, labelW);
             int n = Math.Min(gw, data.Length);
@@ -265,7 +244,7 @@ public sealed partial class App
             {
                 int di = data.Length - gw + i;
                 if (di < 0 || double.IsNaN(data[di])) continue; // no sample yet: leave the cell empty
-                double pct = Math.Clamp((data[di] - min) / (max - min) * 100, 0, 100);
+                double pct = Math.Clamp(data[di] / max * 100, 0, 100);
                 int level = pct <= 0 ? 0 : Math.Clamp((int)Math.Round(pct / 100 * 8), 1, 8);
                 _scr.Put(labelW + i, yy, Spark[level].ToString(), new Style(color(pct)));
             }
@@ -273,22 +252,16 @@ public sealed partial class App
         }
     }
 
-    /// <summary>History rows in priority order: as many as fit are shown. Min/Max: value range (Max 0 = auto).</summary>
-    private static List<(string Label, double[] Data, double Min, double Max, Func<double, int> Color, string Legend)> GraphSeries(Frame f, int gw)
+    /// <summary>History rows in priority order: as many as fit are shown. Max 0 = auto.</summary>
+    private static List<(string Label, double[] Data, double Max, Func<double, int> Color, string Legend)> GraphSeries(Frame f)
     {
-        var series = new List<(string, double[], double, double, Func<double, int>, string)>
+        var series = new List<(string, double[], double, Func<double, int>, string)>
         {
-            ("ЦП", f.CpuHistory, 0, 100, Grad, $"{Pct(f.Sys.CpuTotal)}%  пам {Pct(f.MemHistory.LastOrDefault())}%"),
+            ("ЦП", f.CpuHistory, 100, Grad, $"{Pct(f.Sys.CpuTotal)}%  пам {Pct(f.MemHistory.LastOrDefault())}%"),
         };
-        if (HasTemp)
-        {
-            var seen = f.TempHistory.Skip(Math.Max(0, f.TempHistory.Length - gw)).Where(t => t > 0).ToList(); // RingBuffer stores a missing reading as 0
-            string peak = seen.Count > 0 ? $"  макс {Celsius(seen.Max())}" : "";
-            series.Add(("Темп", f.TempHistory, 30, 100, Grad, Celsius(f.Sys.CpuTemp) + peak));
-        }
         var net = f.NetRxHistory.Zip(f.NetTxHistory, (a, b) => a + b).ToArray();
-        series.Add(("Мережа", net, 0, 0, _ => Cyan, $"↓{Rate(f.NetRxHistory.LastOrDefault())} ↑{Rate(f.NetTxHistory.LastOrDefault())}"));
-        series.Add(("Диск", f.DiskHistory, 0, 0, _ => Orange, Rate(f.DiskHistory.LastOrDefault()) + "/с"));
+        series.Add(("Мережа", net, 0, _ => Cyan, $"↓{Rate(f.NetRxHistory.LastOrDefault())} ↑{Rate(f.NetTxHistory.LastOrDefault())}"));
+        series.Add(("Диск", f.DiskHistory, 0, _ => Orange, Rate(f.DiskHistory.LastOrDefault()) + "/с"));
         return series;
     }
 
@@ -565,7 +538,6 @@ public sealed partial class App
         ("Пам", "зелене — використовується, оранжеве — змінена, синє — резервна (кеш)"),
         ("Вид", "виділена пам'ять (commit) / межа"),
         ("ЦП (смуги)", "зелене — користувацький режим, червоне — ядро"),
-        ("Тем / Темп", "температура процесора, °C; є, лише коли датчик читається без драйвера"),
     ];
 
     private void DrawHelp()

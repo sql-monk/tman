@@ -71,17 +71,13 @@ public sealed class CoreVM : ObservableObject
 public sealed class CpuSection : PerfSection
 {
     private readonly StatItem _util, _speed, _procs, _threads, _handles, _uptime, _user, _kernel, _dpc, _intr, _utility, _ctx, _sys, _ints, _queue;
-    // Shown only once the sensor has given a value: most desktops have none reachable without a driver.
-    private readonly StatItem _temp = new("Температура", true);
-    private double _lastTemp;
-    private bool _showCores = Settings.Get(nameof(ShowCores)), _hasTemp;
+    private bool _showCores = Settings.Get(nameof(ShowCores));
     private int _coreColumns = 4;
 
     public CpuSection() : base("cpu", "ЦП", Palette.Cpu)
     {
         MainChart = [Util, Kernel];
         FreqChart = [Freq];
-        TempChart = [Temp];
         _util = L("Завантаження", true);
         _speed = L("Швидкість", true);
         _procs = L("Процеси", true);
@@ -104,18 +100,7 @@ public sealed class CpuSection : PerfSection
     public ChartSeries Freq { get; } = new(Palette.Freq);
     public ChartSeries[] MainChart { get; }
     public ChartSeries[] FreqChart { get; }
-    public ChartSeries Temp { get; } = new(Palette.Temp);
-    public ChartSeries[] TempChart { get; }
     public override ChartSeries[] Mini => [Util];
-
-    public bool HasTemp
-    {
-        get => _hasTemp;
-        private set { if (Set(ref _hasTemp, value)) Raise(nameof(TempLen)); }
-    }
-
-    /// <summary>Width of the temperature chart next to the frequency chart (0 when there is no sensor).</summary>
-    public GridLength TempLen => _hasTemp ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
     public ObservableCollection<CoreVM> Cores { get; } = [];
 
     /// <summary>Per-core charts instead of the overall one; remembered between launches.</summary>
@@ -146,27 +131,13 @@ public sealed class CpuSection : PerfSection
         {
             Cores[i].Util.Add(s.CoreUtil[i]);
             Cores[i].Kernel.Add(s.CoreKernel[i]);
-            double ct = i < s.CoreTemp.Length ? s.CoreTemp[i] : double.NaN;
-            Cores[i].Value = Fmt.Percent(s.CoreUtil[i]) + (double.IsNaN(ct) ? "" : "  ·  " + Fmt.Celsius(ct));
+            Cores[i].Value = Fmt.Percent(s.CoreUtil[i]);
         }
         Util.Add(s.CpuTotal);
         Kernel.Add(s.CpuKernel);
         Freq.Add(double.IsNaN(s.FreqMhz) ? 0 : s.FreqMhz);
 
-        double t = s.CpuTemp;
-        if (!double.IsNaN(t))
-        {
-            _lastTemp = t;
-            if (!HasTemp)
-            {
-                HasTemp = true;
-                Live.Insert(Live.IndexOf(_speed) + 1, _temp);
-            }
-        }
-        if (HasTemp) Temp.Add(_lastTemp);
-        _temp.Value = Fmt.Celsius(t);
-
-        Subtitle = $"{Fmt.Percent(s.CpuTotal)}  {Fmt.Mhz(s.FreqMhz)}" + (double.IsNaN(t) ? "" : "  " + Fmt.Celsius(t));
+        Subtitle = $"{Fmt.Percent(s.CpuTotal)}  {Fmt.Mhz(s.FreqMhz)}";
         _util.Value = Fmt.Percent(s.CpuTotal);
         _speed.Value = Fmt.Mhz(s.FreqMhz);
         _procs.Value = Fmt.Number(p.Items.Count);
@@ -201,8 +172,7 @@ public sealed class CpuSection : PerfSection
             ("Віртуалізація", c.Virtualization),
             ("Кеш L1", c.L1 > 0 ? Fmt.Bytes(c.L1) : ""),
             ("Кеш L2", c.L2 > 0 ? Fmt.Bytes(c.L2) : ""),
-            ("Кеш L3", c.L3 > 0 ? Fmt.Bytes(c.L3) : ""),
-            ("Датчик температури", SystemCollector.TempSource));
+            ("Кеш L3", c.L3 > 0 ? Fmt.Bytes(c.L3) : ""));
         // Re-label cores now that efficiency classes are known.
         if (c.Hybrid) Cores.Clear();
     }
@@ -512,18 +482,14 @@ public sealed class EngineVM : ObservableObject
 public sealed class GpuSection : PerfSection
 {
     private readonly StatItem _util, _ded, _shared;
-    // Shown once the driver has reported a temperature (discrete GPUs; integrated ones usually report none).
-    private readonly StatItem _temp = new("Температура", true);
     private readonly GpuSample _first;
-    private double _dedTotal = 1, _sharedTotal = 1, _lastTemp;
-    private bool _hasTemp;
+    private double _dedTotal = 1, _sharedTotal = 1;
 
     public GpuSection(int index, GpuSample g) : base("gpu:" + g.Key, $"GPU {index}", Palette.Gpu)
     {
         _first = g;
         DedicatedChart = [Dedicated];
         SharedChart = [Shared];
-        TempChart = [Temp];
         _util = L("Завантаження", true);
         _ded = L("Виділена пам'ять GPU", true);
         _shared = L("Спільна пам'ять GPU", true);
@@ -536,17 +502,6 @@ public sealed class GpuSection : PerfSection
     public ChartSeries Shared { get; } = new(Palette.Gpu);
     public ChartSeries[] DedicatedChart { get; }
     public ChartSeries[] SharedChart { get; }
-    public ChartSeries Temp { get; } = new(Palette.Temp);
-    public ChartSeries[] TempChart { get; }
-
-    public bool HasTemp
-    {
-        get => _hasTemp;
-        private set { if (Set(ref _hasTemp, value)) Raise(nameof(TempLen)); }
-    }
-
-    /// <summary>Width of the temperature chart beside the memory charts (0 when the driver reports none).</summary>
-    public GridLength TempLen => _hasTemp ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
     public ObservableCollection<EngineVM> Engines { get; } = [];
     public override ChartSeries[] Mini => [Util];
     public double DedicatedTotal { get => _dedTotal; private set => Set(ref _dedTotal, value); }
@@ -575,21 +530,9 @@ public sealed class GpuSection : PerfSection
             e.Series.Add(v);
             e.Value = Fmt.Percent(v);
         }
-        double t = g.Temp;
-        if (!double.IsNaN(t))
-        {
-            _lastTemp = t;
-            if (!HasTemp)
-            {
-                HasTemp = true;
-                Live.Insert(Live.IndexOf(_util) + 1, _temp);
-            }
-        }
-        if (HasTemp) Temp.Add(_lastTemp);
-        _temp.Value = Fmt.Celsius(t);
 
         Subtitle = HeaderRight.Length > 26 ? HeaderRight[..26] + "…" : HeaderRight;
-        Subtitle2 = Fmt.Percent(g.Util) + (double.IsNaN(t) ? "" : $" ({Fmt.Celsius(t)})"); // like Task Manager: 3% (48 °C)
+        Subtitle2 = Fmt.Percent(g.Util);
         _util.Value = Fmt.Percent(g.Util);
         _ded.Value = g.DedicatedTotal > 0 ? $"{Fmt.Bytes(g.DedicatedUsed)} / {Fmt.Bytes(g.DedicatedTotal)}" : Fmt.Bytes(g.DedicatedUsed);
         _shared.Value = g.SharedTotal > 0 ? $"{Fmt.Bytes(g.SharedUsed)} / {Fmt.Bytes(g.SharedTotal)}" : Fmt.Bytes(g.SharedUsed);
