@@ -12,7 +12,7 @@
     <ApplicationIcon>Assets\tman.ico</ApplicationIcon>
     <AssemblyName>TMan</AssemblyName>
     <RootNamespace>TMan</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <StartupObject>TMan.Program</StartupObject>
     <!-- Startup time: "publish" precompiles to native code (ReadyToRun); needs a fixed RID. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
